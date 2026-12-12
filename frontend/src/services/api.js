@@ -25,8 +25,13 @@ export const api = {
     method: 'POST',
     body: JSON.stringify(answers)
   }),
-  logReviewCopied: (slug) => request('/reviews/copied', {
+  logReviewCopied: (slug) => fetch('/api/reviews/copied', {
     method: 'POST',
+    credentials: 'include',
+    keepalive: true,
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ slug })
+  }).then((response) => {
+    if (!response.ok) throw new Error('Unable to record the copy event.');
   })
 };

@@ -24,21 +24,24 @@ export async function generateDrafts(request, response, next) {
     if (selectedTags.some((tag) => !allowedTags.has(tag.toLocaleLowerCase()))) {
       return response.status(400).json({ error: 'One or more selected experience tags are not available.' });
     }
+    if (selectedTags.length === 0) {
+      return response.status(400).json({ error: 'Select at least one detail from your experience to create a draft.' });
+    }
 
-    const reviewHighlights = selectedTags.length > 0
-      ? selectedTags
-      : [...new Set([shop.primaryCategory, ...shop.keywords])];
     const result = await createReviewDrafts({
       shop,
-      selectedTags: reviewHighlights,
+      selectedTags,
       useAi: input.useAi
     });
-    await Shop.updateOne({ _id: shop._id }, { $inc: { 'analytics.draftsGenerated': 1 } });
+    await Shop.updateOne(
+      { _id: shop._id },
+      { $inc: { 'analytics.draftsGenerated': result.drafts.length } }
+    );
     try {
       await FeedbackLog.create({
         shopId: shop._id,
         eventType: 'draft_generated',
-        selectedTags: reviewHighlights,
+        selectedTags,
         draftsGenerated: result.drafts.length
       });
     } catch (error) {

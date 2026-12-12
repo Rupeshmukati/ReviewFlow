@@ -7,7 +7,7 @@ import { draftSchema } from '../src/controllers/reviewController.js';
 import { createReviewDrafts, getAllowedExperienceTags } from '../src/services/aiService.js';
 import { createShopSchema, updateShopSchema } from '../src/validators/shop.js';
 
-test('local drafts create one concise positive review from selected tags', async () => {
+test('local drafts create three alternatives grounded in customer-selected experience tags', async () => {
   const result = await createReviewDrafts({
     shop: { businessName: 'Sharma Bakery', primaryCategory: 'Bakery', city: 'Lucknow' },
     selectedTags: ['लंबा इंतज़ार', 'सुधार की गुंजाइश'],
@@ -15,9 +15,23 @@ test('local drafts create one concise positive review from selected tags', async
   });
 
   assert.equal(result.source, 'local');
-  assert.equal(result.drafts.length, 1);
-  assert.ok(result.drafts[0].includes('लंबा इंतज़ार'));
-  assert.ok(result.drafts[0].includes('सुधार की गुंजाइश'));
+  assert.equal(result.drafts.length, 3);
+  for (const draft of result.drafts) {
+    assert.ok(draft.includes('लंबा इंतज़ार'));
+    assert.ok(draft.includes('सुधार की गुंजाइश'));
+  }
+});
+
+test('local drafts do not generate praise for critical experience tags', async () => {
+  const result = await createReviewDrafts({
+    shop: { businessName: 'Sharma Bakery', primaryCategory: 'Bakery', city: 'Lucknow' },
+    selectedTags: ['Long wait'],
+    useAi: false
+  });
+
+  assert.equal(result.drafts.length, 3);
+  assert.ok(result.drafts.every((draft) => !draft.includes('appreciated')));
+  assert.ok(result.drafts.every((draft) => !draft.includes('positive impression')));
 });
 
 test('review generation accepts omitted tags and defaults to AI', () => {
@@ -94,4 +108,13 @@ test('feedback analytics schema rejects customer review text', () => {
     eventType: 'draft_generated',
     reviewText: 'Private customer text'
   }));
+});
+
+test('feedback analytics accepts four generated drafts', async () => {
+  const feedback = new FeedbackLog({
+    shopId: new Shop()._id,
+    eventType: 'draft_generated',
+    draftsGenerated: 4
+  });
+  await feedback.validate();
 });

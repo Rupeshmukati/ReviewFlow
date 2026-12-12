@@ -1,8 +1,9 @@
 import { Download, ExternalLink, Printer, QrCode } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 
-export function publicShopUrl(slug) {
-  return `${window.location.origin}/r/${slug}`;
+function publicShopUrl(slug) {
+  const frontendUrl = import.meta.env.VITE_FRONTEND_URL || window.location.origin;
+  return `${frontendUrl.replace(/\/$/, '')}/r/${encodeURIComponent(slug)}`;
 }
 
 export default function QRCodeCard({ shop }) {
