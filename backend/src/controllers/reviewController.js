@@ -5,7 +5,7 @@ import { createReviewDrafts, getAllowedExperienceTags } from '../services/aiServ
 
 export const draftSchema = z.object({
   slug: z.string().trim().min(1).max(140),
-  selectedTags: z.array(z.string().trim().min(1).max(60)).max(8).default([]),
+  selectedTags: z.array(z.string().trim().min(1).max(60)).max(2).default([]),
   useAi: z.boolean().default(true)
 }).strict();
 
@@ -25,7 +25,7 @@ export async function generateDrafts(request, response, next) {
       return response.status(400).json({ error: 'One or more selected experience tags are not available.' });
     }
     if (selectedTags.length === 0) {
-      return response.status(400).json({ error: 'Select at least one detail from your experience to create a draft.' });
+      return response.status(400).json({ error: 'Select at least one detail from your experience to create review options.' });
     }
 
     const result = await createReviewDrafts({

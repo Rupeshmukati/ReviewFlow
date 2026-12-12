@@ -6,9 +6,9 @@ const feedbackLogSchema = new mongoose.Schema({
   selectedTags: {
     type: [String],
     default: [],
-    validate: [(values) => values.length <= 8, 'A log may contain at most 8 selected tags.']
+    validate: [(values) => values.length <= 2, 'A log may contain at most 2 selected tags.']
   },
-  draftsGenerated: { type: Number, min: 0, max: 4, default: 0 }
+  draftsGenerated: { type: Number, min: 0, max: 2, default: 0 }
 }, { timestamps: { createdAt: true, updatedAt: false }, strict: 'throw' });
 
 feedbackLogSchema.index({ createdAt: 1 }, { expireAfterSeconds: 60 * 60 * 24 * 90 });

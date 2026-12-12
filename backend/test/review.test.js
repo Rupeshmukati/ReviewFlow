@@ -7,7 +7,7 @@ import { draftSchema } from '../src/controllers/reviewController.js';
 import { createReviewDrafts, getAllowedExperienceTags } from '../src/services/aiService.js';
 import { createShopSchema, updateShopSchema } from '../src/validators/shop.js';
 
-test('local drafts create three alternatives grounded in customer-selected experience tags', async () => {
+test('local generation returns exactly two options grounded in customer-selected experience tags', async () => {
   const result = await createReviewDrafts({
     shop: { businessName: 'Sharma Bakery', primaryCategory: 'Bakery', city: 'Lucknow' },
     selectedTags: ['लंबा इंतज़ार', 'सुधार की गुंजाइश'],
@@ -15,29 +15,49 @@ test('local drafts create three alternatives grounded in customer-selected exper
   });
 
   assert.equal(result.source, 'local');
-  assert.equal(result.drafts.length, 3);
+  assert.equal(result.drafts.length, 2);
   for (const draft of result.drafts) {
     assert.ok(draft.includes('लंबा इंतज़ार'));
     assert.ok(draft.includes('सुधार की गुंजाइश'));
   }
 });
 
-test('local drafts do not generate praise for critical experience tags', async () => {
+test('local options do not generate praise for critical experience tags', async () => {
   const result = await createReviewDrafts({
     shop: { businessName: 'Sharma Bakery', primaryCategory: 'Bakery', city: 'Lucknow' },
     selectedTags: ['Long wait'],
     useAi: false
   });
 
-  assert.equal(result.drafts.length, 3);
+  assert.equal(result.drafts.length, 2);
   assert.ok(result.drafts.every((draft) => !draft.includes('appreciated')));
   assert.ok(result.drafts.every((draft) => !draft.includes('positive impression')));
+});
+
+test('local positive options return two distinct, natural strings', async () => {
+  const result = await createReviewDrafts({
+    shop: { businessName: 'Sharma Bakery', primaryCategory: 'Bakery', city: 'Lucknow' },
+    selectedTags: ['Friendly service'],
+    useAi: false
+  });
+
+  assert.equal(result.drafts.length, 2);
+  assert.notEqual(result.drafts[0], result.drafts[1]);
+  assert.ok(result.drafts.every((draft) => draft.includes('Friendly service')));
+  assert.ok(result.drafts.every((draft) => !/draft|option|generated|placeholder/i.test(draft)));
 });
 
 test('review generation accepts omitted tags and defaults to AI', () => {
   const input = draftSchema.parse({ slug: 'sharma-bakery' });
   assert.deepEqual(input.selectedTags, []);
   assert.equal(input.useAi, true);
+});
+
+test('review generation accepts at most two customer-selected tags', () => {
+  assert.throws(() => draftSchema.parse({
+    slug: 'sharma-bakery',
+    selectedTags: ['Friendly service', 'Good quality', 'Fair price']
+  }));
 });
 
 test('public tag options include positive and critical tags in English and Hindi', () => {
@@ -110,11 +130,13 @@ test('feedback analytics schema rejects customer review text', () => {
   }));
 });
 
-test('feedback analytics accepts four generated drafts', async () => {
+test('feedback analytics accepts two generated options and rejects more', async () => {
   const feedback = new FeedbackLog({
     shopId: new Shop()._id,
     eventType: 'draft_generated',
-    draftsGenerated: 4
+    draftsGenerated: 2
   });
   await feedback.validate();
+  feedback.draftsGenerated = 3;
+  await assert.rejects(feedback.validate());
 });

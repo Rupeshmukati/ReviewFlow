@@ -56,7 +56,7 @@ export default function ScanReview() {
   function toggleTag(tag) {
     setSelectedTags((current) => current.includes(tag)
       ? current.filter((value) => value !== tag)
-      : current.length < 8 ? [...current, tag] : current);
+      : current.length < 2 ? [...current, tag] : current);
   }
 
   async function generate() {
@@ -97,12 +97,12 @@ export default function ScanReview() {
     setNotice('');
     try {
       await navigator.clipboard.writeText(review);
-      setNotice('Review copied! Paste it into the Google review box and tap Post.');
+      setNotice('Review copied! Give your star rating on Google and paste.');
       void api.logReviewCopied(slug).catch((requestError) => {
         console.error('Unable to log copied review:', requestError);
       });
       if (openGoogle) {
-        window.setTimeout(() => window.location.assign(shop.googleReviewUrl), 900);
+        window.setTimeout(() => { window.location.href = shop.googleReviewUrl; }, 400);
       }
     } catch {
       setError('Could not access the clipboard. Please copy the text manually or open Google to write your review.');
@@ -141,8 +141,8 @@ export default function ScanReview() {
         {error && <div className="error-banner" role="alert">{error}</div>}
 
         <fieldset className="review-experience-fieldset">
-          <legend>What reflects your actual experience? <small>Choose up to 8</small></legend>
-          <p>Select only details that are true for your visit. Your selections help create an editable draft.</p>
+          <legend>What reflects your actual experience? <small>Choose 1-2</small></legend>
+          <p>Select only details that are true for your visit. Your selections help prepare two options you can edit.</p>
           <div className="experience-tags">
             {experienceDetails.map((tag) => (
               <button
@@ -158,18 +158,23 @@ export default function ScanReview() {
           </div>
         </fieldset>
 
-        <button className="button button-primary generate-button" type="button" onClick={generate} disabled={loading}>
-          {loading ? 'Preparing your drafts…' : drafts.length ? 'Refresh / Generate New Options' : 'Create Review Options'}
-        </button>
+        {!drafts.length && (
+          <button className="button button-primary generate-button" type="button" onClick={generate} disabled={loading}>
+            {loading ? 'Preparing your options…' : 'Generate 2 Options'}
+          </button>
+        )}
 
         {drafts.length > 0 && (
           <section className="drafts-section review-options-section" aria-label="Editable review options">
             <div className="drafts-title">
               <h2>Review options</h2>
-              <p>Choose and edit any option so it matches your experience before sharing.</p>
+              <p>Choose and edit either option so it matches your experience before sharing.</p>
+              <button className="button button-secondary regenerate-button" type="button" onClick={generate} disabled={loading}>
+                {loading ? 'Regenerating…' : 'Regenerate'}
+              </button>
             </div>
             <div className="draft-list">
-              {drafts.map((draft, index) => (
+              {drafts.slice(0, 2).map((draft, index) => (
                 <article className={`draft-card review-option${selectedDraft === index ? ' draft-selected' : ''}`} key={index}>
                   <div className="draft-heading">
                     <button className="draft-select" type="button" onClick={() => setSelectedDraft(index)} aria-pressed={selectedDraft === index}>
@@ -225,7 +230,7 @@ export default function ScanReview() {
         <a className="button button-google direct-google-link" href={shop.googleReviewUrl} target="_blank" rel="noreferrer">
           Write your own review directly on Google
         </a>
-        <p className="privacy-foot">Review options are suggestions only. Your text is not stored; only anonymous scan, draft, and copy events are counted.</p>
+        <p className="privacy-foot">Review options are suggestions only. Your text is not stored; only anonymous scan, option, and copy events are counted.</p>
       </section>
     </main>
   );

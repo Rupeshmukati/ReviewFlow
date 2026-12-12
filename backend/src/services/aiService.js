@@ -27,12 +27,14 @@ export function getAllowedExperienceTags(shopKeywords = []) {
 }
 
 function reviewHighlights({ shop, selectedTags }) {
-  return [...new Set(selectedTags.filter(Boolean))].slice(0, 8);
+  return [...new Set(selectedTags.filter(Boolean))].slice(0, 2);
 }
 
 function localDrafts({ shop, selectedTags }) {
   const highlights = reviewHighlights({ shop, selectedTags });
-  const experience = highlights.join(', ');
+  const experience = highlights.length === 2
+    ? `${highlights[0]} and ${highlights[1]}`
+    : highlights[0];
   const positiveTags = new Set([
     'friendly service',
     'helpful staff',
@@ -53,36 +55,53 @@ function localDrafts({ shop, selectedTags }) {
 
   if (!allPositive) {
     return [
-      `During my visit to ${business}${location}, ${experience} was part of my experience. I wanted to share this detail in my review.`,
-      `I visited ${business}${location} and experienced ${experience}. This is one detail I chose to mention.`,
-      `At ${business}${location}, ${experience} stood out to me. I’m sharing it as honest feedback about my visit.`
+      `During my visit to ${business}${location}, ${experience} was part of my experience. This is one area that could be better.`,
+      `I visited ${business}${location} and experienced ${experience}. I hope this feedback helps improve the experience.`
     ];
   }
 
   return [
-    `During my visit to ${business}${location}, ${experience} stood out. I appreciated that part of my experience.`,
-    `I visited ${business}${location} and really valued ${experience}. I wanted to share what I enjoyed about my visit.`,
-    `At ${business}${location}, ${experience} made a positive impression on me. It’s something I’m happy to mention in my review.`
+    `The ${experience} at ${business}${location} made my visit enjoyable. I really appreciated it.`,
+    `I had a lovely visit to ${business}${location}, and ${experience} stood out in the best way.`
   ];
 }
 
 function parseDrafts(text) {
   const drafts = JSON.parse(text);
-  if (!Array.isArray(drafts) || drafts.length < 3 || drafts.length > 4
-    || drafts.some((draft) => typeof draft !== 'string' || !draft.trim() || draft.length > 500)) {
+  if (!Array.isArray(drafts) || drafts.length < 2
+    || drafts.slice(0, 2).some((draft) => typeof draft !== 'string' || !draft.trim() || draft.length > 500)) {
     throw new Error('Gemini returned an invalid draft response.');
   }
-  return drafts.map((draft) => draft.trim());
+  return drafts.slice(0, 2).map((draft) => draft.trim());
 }
 
 async function geminiDrafts({ shop, selectedTags }) {
   const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
   const highlights = reviewHighlights({ shop, selectedTags });
+  const positiveTags = new Set([
+    'friendly service',
+    'helpful staff',
+    'good quality',
+    'quick service',
+    'clean place',
+    'fair price',
+    'मददगार स्टाफ',
+    'अच्छी गुणवत्ता',
+    'तेज़ सेवा',
+    'साफ़-सुथरी जगह',
+    'उचित कीमत'
+  ]);
+  const allPositive = highlights.length > 0
+    && highlights.every((tag) => positiveTags.has(tag.toLocaleLowerCase()));
   const prompt = [
-    'Write exactly three alternative first-person review drafts for a customer to edit.',
-    'Each draft must be 2-3 natural sentences and mention only the supplied business facts and customer-selected experience details.',
-    'Do not invent events, services, feelings, recommendations, or other claims. Reflect critical details honestly; do not turn negative feedback into praise.',
-    'Vary phrasing while keeping each draft faithful to the selected details. Return only a JSON array of exactly three strings.',
+    'Write exactly two distinct first-person review options in a natural, warm, human voice.',
+    'Each option must be 2-3 sentences, ready to use, with no placeholders, preamble, labels, meta-text, or claims that the review was generated.',
+    'Mention only the supplied business facts and customer-selected details. Do not invent events, services, feelings, recommendations, or other claims.',
+    allPositive
+      ? 'The customer selected positive experience details; write positive reviews grounded only in those details.'
+      : 'The selected details may be critical or mixed; reflect them honestly and do not turn them into praise.',
+    'Vary the phrasing between options: one concise and appreciative, the other slightly more detailed and friendly.',
+    'Return only a JSON array with exactly two review strings.',
     `Business name: ${shop.businessName}`,
     `Primary category: ${shop.primaryCategory}`,
     `City: ${shop.city}`,
